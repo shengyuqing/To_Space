@@ -182,6 +182,50 @@
       font-size: 13px;
     }
 
+    .steps {
+      display: grid;
+      gap: 10px;
+    }
+
+    .step {
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      font-size: 13px;
+      color: #475569;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .step span {
+      font-weight: 600;
+      color: #1f2937;
+    }
+
+    .step.active {
+      border-color: #93c5fd;
+      background: #eff6ff;
+      color: #1d4ed8;
+    }
+
+    .step.done {
+      border-color: #86efac;
+      background: #f0fdf4;
+      color: #15803d;
+    }
+
+    .notice {
+      font-size: 12px;
+      color: #64748b;
+      line-height: 1.6;
+      background: #f8fafc;
+      border-radius: 12px;
+      padding: 10px 12px;
+      border: 1px dashed #cbd5f5;
+    }
+
     .tag {
       display: inline-block;
       padding: 4px 8px;
@@ -242,6 +286,16 @@
           <button id="resetBtn">重置</button>
         </div>
         <div class="status" id="status">准备就绪。调整参数后点击开始发射。</div>
+        <div class="steps" aria-label="模拟流程">
+          <div class="step" data-step="plan"><span>1. 方案设计</span><strong>待命</strong></div>
+          <div class="step" data-step="fuel"><span>2. 能源与燃料</span><strong>待命</strong></div>
+          <div class="step" data-step="ignition"><span>3. 点火起飞</span><strong>待命</strong></div>
+          <div class="step" data-step="ascent"><span>4. 上升爬升</span><strong>待命</strong></div>
+          <div class="step" data-step="coast"><span>5. 爬升结束</span><strong>待命</strong></div>
+        </div>
+        <div class="notice">
+          这是一个学习用的模拟流程，强调参数理解与安全意识，并不包含实际制造或操作火箭的说明。
+        </div>
       </div>
     </div>
   </div>
@@ -260,6 +314,7 @@
     const launchBtn = document.getElementById("launchBtn");
     const abortBtn = document.getElementById("abortBtn");
     const resetBtn = document.getElementById("resetBtn");
+    const stepEls = Array.from(document.querySelectorAll(".step"));
 
     const state = {
       altitude: 0,
@@ -339,6 +394,77 @@
       statusEl.textContent = text;
     }
 
+    function setStepStatus(stepKey, status) {
+      const step = stepEls.find((item) => item.dataset.step === stepKey);
+      if (!step) {
+        return;
+      }
+      step.classList.remove("active", "done");
+      const label = step.querySelector("strong");
+      if (status === "active") {
+        step.classList.add("active");
+        label.textContent = "进行中";
+      } else if (status === "done") {
+        step.classList.add("done");
+        label.textContent = "完成";
+      } else {
+        label.textContent = "待命";
+      }
+    }
+
+    function updateStepFlow() {
+      if (!state.running && state.altitude === 0) {
+        setStepStatus("plan", "active");
+        setStepStatus("fuel", "pending");
+        setStepStatus("ignition", "pending");
+        setStepStatus("ascent", "pending");
+        setStepStatus("coast", "pending");
+        return;
+      }
+
+      if (state.running && state.altitude === 0) {
+        setStepStatus("plan", "done");
+        setStepStatus("fuel", "active");
+        setStepStatus("ignition", "pending");
+        setStepStatus("ascent", "pending");
+        setStepStatus("coast", "pending");
+        return;
+      }
+
+      if (state.running && state.altitude > 0 && state.altitude < 120) {
+        setStepStatus("plan", "done");
+        setStepStatus("fuel", "done");
+        setStepStatus("ignition", "active");
+        setStepStatus("ascent", "pending");
+        setStepStatus("coast", "pending");
+        return;
+      }
+
+      if (state.running && state.altitude >= 120 && state.altitude < 260) {
+        setStepStatus("plan", "done");
+        setStepStatus("fuel", "done");
+        setStepStatus("ignition", "done");
+        setStepStatus("ascent", "active");
+        setStepStatus("coast", "pending");
+        return;
+      }
+
+      if (!state.running && state.altitude > 0) {
+        setStepStatus("plan", "done");
+        setStepStatus("fuel", "done");
+        setStepStatus("ignition", "done");
+        setStepStatus("ascent", "done");
+        setStepStatus("coast", "active");
+        return;
+      }
+
+      setStepStatus("plan", "done");
+      setStepStatus("fuel", "done");
+      setStepStatus("ignition", "done");
+      setStepStatus("ascent", "done");
+      setStepStatus("coast", "done");
+    }
+
     function step(timestamp) {
       if (!state.running) {
         state.lastTime = null;
@@ -387,6 +513,7 @@
 
       updateStats();
       drawScene();
+      updateStepFlow();
       if (state.running) {
         requestAnimationFrame(step);
       }
@@ -407,12 +534,14 @@
       }
       state.running = true;
       updateStatus("点火中...火箭正在起飞！");
+      updateStepFlow();
       requestAnimationFrame(step);
     }
 
     function abortLaunch() {
       state.running = false;
       updateStatus("发射中止，火箭进入悬停模式。");
+      updateStepFlow();
     }
 
     function resetLaunch() {
@@ -424,6 +553,7 @@
       updateStats();
       updateStatus("准备就绪。调整参数后点击开始发射。");
       drawScene();
+      updateStepFlow();
     }
 
     launchBtn.addEventListener("click", startLaunch);
@@ -432,6 +562,7 @@
 
     updateStats();
     drawScene();
+    updateStepFlow();
   </script>
 </body>
 </html>
