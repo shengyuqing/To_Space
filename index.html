@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>火箭发射模拟</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+      --bg: #f5f6fb;
+      --panel: #ffffff;
+      --border: #d6d9e6;
+      --accent: #3b82f6;
+      --accent-dark: #1e5dd8;
+      --text: #1b1d2a;
+      --muted: #5c637a;
+      --shadow: 0 18px 40px rgba(30, 40, 80, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top, #ffffff 0%, #eef1f8 40%, #e1e6f3 100%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 32px;
+    }
+
+    .window {
+      width: min(1100px, 95vw);
+      background: var(--panel);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    .titlebar {
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      background: linear-gradient(135deg, #f7f9ff 0%, #eef3ff 100%);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .titlebar .dots {
+      display: flex;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #d2d8e9;
+    }
+
+    .dot.close { background: #f87171; }
+    .dot.min { background: #fbbf24; }
+    .dot.max { background: #34d399; }
+
+    .content {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 24px;
+      padding: 24px;
+    }
+
+    .panel {
+      background: var(--panel);
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    canvas {
+      width: 100%;
+      height: 440px;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #dff1ff 0%, #c7ddff 45%, #97b0f4 100%);
+      border: 1px solid #b6c6eb;
+    }
+
+    h1 {
+      font-size: 20px;
+      margin: 0;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .stat {
+      background: #f4f6fe;
+      border: 1px solid #dfe5f6;
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .stat span {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .stat strong {
+      font-size: 16px;
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    label {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    input[type="range"] {
+      width: 100%;
+    }
+
+    .buttons {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      border: none;
+      border-radius: 12px;
+      padding: 10px 16px;
+      font-size: 14px;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      background: #e7edff;
+      color: #1f2f54;
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 8px 18px rgba(59, 130, 246, 0.28);
+    }
+
+    button.primary:hover {
+      background: var(--accent-dark);
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    .status {
+      padding: 12px;
+      background: #f8fafc;
+      border-radius: 12px;
+      border: 1px solid #e2e8f0;
+      color: #334155;
+      font-size: 13px;
+    }
+
+    .tag {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: #dbeafe;
+      color: #1d4ed8;
+      font-size: 12px;
+      margin-left: 8px;
+    }
+
+    @media (max-width: 960px) {
+      .content {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="window">
+    <div class="titlebar">
+      <div class="dots">
+        <div class="dot close"></div>
+        <div class="dot min"></div>
+        <div class="dot max"></div>
+      </div>
+      <h1>火箭发射模拟器 <span class="tag">Windows 风格</span></h1>
+      <div style="width: 44px;"></div>
+    </div>
+    <div class="content">
+      <div class="panel">
+        <canvas id="launchCanvas" width="680" height="440" aria-label="火箭发射模拟画面"></canvas>
+        <div class="stats">
+          <div class="stat"><span>高度</span><strong id="altitude">0 m</strong></div>
+          <div class="stat"><span>速度</span><strong id="velocity">0 m/s</strong></div>
+          <div class="stat"><span>燃料</span><strong id="fuel">100 %</strong></div>
+          <div class="stat"><span>加速度</span><strong id="acceleration">0 m/s²</strong></div>
+        </div>
+      </div>
+      <div class="panel">
+        <h1>控制台</h1>
+        <div class="controls">
+          <div class="control-group">
+            <label for="thrust">推力 (kN)</label>
+            <input id="thrust" type="range" min="30" max="120" value="80" />
+          </div>
+          <div class="control-group">
+            <label for="mass">质量 (吨)</label>
+            <input id="mass" type="range" min="20" max="80" value="45" />
+          </div>
+          <div class="control-group">
+            <label for="fuelRate">燃料消耗 (%)</label>
+            <input id="fuelRate" type="range" min="1" max="6" value="3" />
+          </div>
+        </div>
+        <div class="buttons">
+          <button class="primary" id="launchBtn">开始发射</button>
+          <button id="abortBtn">中止</button>
+          <button id="resetBtn">重置</button>
+        </div>
+        <div class="status" id="status">准备就绪。调整参数后点击开始发射。</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("launchCanvas");
+    const ctx = canvas.getContext("2d");
+    const altitudeEl = document.getElementById("altitude");
+    const velocityEl = document.getElementById("velocity");
+    const fuelEl = document.getElementById("fuel");
+    const accelerationEl = document.getElementById("acceleration");
+    const statusEl = document.getElementById("status");
+    const thrustInput = document.getElementById("thrust");
+    const massInput = document.getElementById("mass");
+    const fuelRateInput = document.getElementById("fuelRate");
+    const launchBtn = document.getElementById("launchBtn");
+    const abortBtn = document.getElementById("abortBtn");
+    const resetBtn = document.getElementById("resetBtn");
+
+    const state = {
+      altitude: 0,
+      velocity: 0,
+      acceleration: 0,
+      fuel: 100,
+      running: false,
+      lastTime: null,
+      status: "ready",
+    };
+
+    const rocket = {
+      x: canvas.width / 2,
+      y: canvas.height - 80,
+      width: 40,
+      height: 80,
+    };
+
+    function formatNumber(value, unit) {
+      return `${value.toFixed(1)} ${unit}`;
+    }
+
+    function updateStats() {
+      altitudeEl.textContent = formatNumber(state.altitude, "m");
+      velocityEl.textContent = formatNumber(state.velocity, "m/s");
+      accelerationEl.textContent = formatNumber(state.acceleration, "m/s²");
+      fuelEl.textContent = `${Math.max(state.fuel, 0).toFixed(0)} %`;
+    }
+
+    function drawBackground() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#89a5f4";
+      ctx.fillRect(0, canvas.height - 40, canvas.width, 40);
+
+      ctx.fillStyle = "rgba(255, 255, 255, 0.8)";
+      for (let i = 0; i < 3; i += 1) {
+        ctx.beginPath();
+        ctx.ellipse(120 + i * 180, 90 + i * 15, 60, 24, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawRocket() {
+      const y = rocket.y - state.altitude * 0.6;
+      ctx.save();
+      ctx.translate(rocket.x, y);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(-rocket.width / 2, -rocket.height / 2, rocket.width, rocket.height);
+
+      ctx.beginPath();
+      ctx.moveTo(-rocket.width / 2, -rocket.height / 2);
+      ctx.lineTo(0, -rocket.height / 2 - 20);
+      ctx.lineTo(rocket.width / 2, -rocket.height / 2);
+      ctx.closePath();
+      ctx.fillStyle = "#f87171";
+      ctx.fill();
+
+      ctx.fillStyle = "#3b82f6";
+      ctx.fillRect(-rocket.width / 2 - 8, -10, 8, 24);
+      ctx.fillRect(rocket.width / 2, -10, 8, 24);
+
+      if (state.running && state.fuel > 0) {
+        ctx.beginPath();
+        ctx.moveTo(-12, rocket.height / 2);
+        ctx.lineTo(0, rocket.height / 2 + 26 + Math.random() * 10);
+        ctx.lineTo(12, rocket.height / 2);
+        ctx.closePath();
+        ctx.fillStyle = "#fbbf24";
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    function updateStatus(text) {
+      statusEl.textContent = text;
+    }
+
+    function step(timestamp) {
+      if (!state.running) {
+        state.lastTime = null;
+        drawScene();
+        return;
+      }
+
+      if (!state.lastTime) {
+        state.lastTime = timestamp;
+      }
+
+      const delta = Math.min((timestamp - state.lastTime) / 1000, 0.05);
+      state.lastTime = timestamp;
+
+      const thrust = parseFloat(thrustInput.value) * 1000;
+      const mass = parseFloat(massInput.value) * 1000;
+      const gravity = 9.81;
+      const fuelRate = parseFloat(fuelRateInput.value);
+
+      let currentThrust = thrust;
+      if (state.fuel <= 0) {
+        currentThrust = 0;
+      } else {
+        state.fuel = Math.max(state.fuel - fuelRate * delta, 0);
+      }
+
+      const netForce = currentThrust - mass * gravity;
+      state.acceleration = netForce / mass;
+      state.velocity = Math.max(state.velocity + state.acceleration * delta, -20);
+      state.altitude = Math.max(state.altitude + state.velocity * delta, 0);
+
+      if (state.altitude <= 0 && state.velocity < 0) {
+        state.velocity = 0;
+        if (state.fuel <= 0) {
+          updateStatus("燃料耗尽，火箭已返回地面。");
+        } else {
+          updateStatus("推力不足，火箭未能离地。");
+        }
+        state.running = false;
+      }
+
+      if (state.altitude > 350) {
+        updateStatus("火箭已进入高空，模拟结束。");
+        state.running = false;
+      }
+
+      updateStats();
+      drawScene();
+      if (state.running) {
+        requestAnimationFrame(step);
+      }
+    }
+
+    function drawScene() {
+      drawBackground();
+      drawRocket();
+    }
+
+    function startLaunch() {
+      if (state.running) {
+        return;
+      }
+      if (state.fuel <= 0) {
+        updateStatus("燃料不足，请重置后再次尝试。");
+        return;
+      }
+      state.running = true;
+      updateStatus("点火中...火箭正在起飞！");
+      requestAnimationFrame(step);
+    }
+
+    function abortLaunch() {
+      state.running = false;
+      updateStatus("发射中止，火箭进入悬停模式。");
+    }
+
+    function resetLaunch() {
+      state.running = false;
+      state.altitude = 0;
+      state.velocity = 0;
+      state.acceleration = 0;
+      state.fuel = 100;
+      updateStats();
+      updateStatus("准备就绪。调整参数后点击开始发射。");
+      drawScene();
+    }
+
+    launchBtn.addEventListener("click", startLaunch);
+    abortBtn.addEventListener("click", abortLaunch);
+    resetBtn.addEventListener("click", resetLaunch);
+
+    updateStats();
+    drawScene();
+  </script>
+</body>
+</html>
